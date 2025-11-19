@@ -1,0 +1,102 @@
+#include <Servo.h>
+#include <LiquidCrystal.h>
+
+// --- LCD connections ---
+const int LCD_RS = 3;
+const int LCD_EN = 5;
+const int LCD_D4 = 6;
+const int LCD_D5 = 7;
+const int LCD_D6 = 8;
+const int LCD_D7 = 9;
+
+LiquidCrystal lcd(LCD_RS, LCD_EN, LCD_D4, LCD_D5, LCD_D6, LCD_D7);
+
+// --- Servo setup ---
+Servo servoX;
+Servo servoY;
+Servo servoZ;
+
+const int servoX_pin = 10;
+const int servoY_pin = 11;
+const int servoZ_pin = 12;
+
+// --- Tube rack geometry ---
+const int total_tubes = 72;
+const int tubes_per_refill = 4;
+
+// --- Motion positions (simulated) ---
+int xPos = 0;
+int yPos = 0;
+int zPos = 0;
+
+void setup() {
+  Serial.begin(9600);
+  lcd.begin(16, 2);
+
+  servoX.attach(servoX_pin);
+  servoY.attach(servoY_pin);
+  servoZ.attach(servoZ_pin);
+
+  lcd.print("Starting system");
+  Serial.println("Starting automated tube rack...");
+  delay(2000);
+  lcd.clear();
+
+  moveTubeRack();
+}
+
+void moveTubeRack() {
+  for (int tube = 1; tube <= total_tubes; tube++) {
+    Serial.print("Moving to Tube ");
+    Serial.println(tube);
+
+    // --- Simulate servo motion ---
+    moveServo(servoX, random(30, 150));
+    moveServo(servoY, random(30, 150));
+
+    // Simulate picking up a tube
+    moveServo(servoZ, 90);  // down
+    delay(300);
+    moveServo(servoZ, 0);   // up
+
+    // --- Calculate how many tubes until next refill ---
+    int tubes_done_in_cycle = tube % tubes_per_refill;
+    int until_refill = (tubes_done_in_cycle == 0) ? 0 : (tubes_per_refill - tubes_done_in_cycle);
+
+    // --- Update LCD ---
+    lcd.clear();
+    lcd.setCursor(0, 0);
+    lcd.print("Tube: ");
+    lcd.print(tube);
+    lcd.print("/");
+    lcd.print(total_tubes);
+
+    lcd.setCursor(0, 1);
+    if (until_refill == 0 && tube < total_tubes) {
+      lcd.print("Refill Needed!");
+      Serial.println("⚠️ Refill needed!");
+      delay(2000);  // simulate refill time
+    } else if (tube == total_tubes) {
+      lcd.print("✅ Completed!");
+    } else {
+      lcd.print("Next refill: ");
+      lcd.print(until_refill);
+    }
+
+    delay(800);
+  }
+
+  lcd.clear();
+  lcd.print("✅ All 72 done");
+  Serial.println("✅ Completed full rack sequence.");
+}
+
+void moveServo(Servo &s, int angle) {
+  s.write(angle);
+  delay(400); // allow servo to reach position
+}
+
+void loop() {
+  // Nothing here because the sequence runs once in setup()
+}
+
