@@ -1,0 +1,123 @@
+// Pin assignments 
+const int stepPin = 3; 
+const int dirPin = 2; 
+const int sleepPin = 4; 
+
+const int goButtonPin = 10; 
+const int stopButtonPin = 11; 
+const int reverseButtonPin = 12; 
+const int moveButtonPin = 9; 
+const int reverseMoveButtonPin = 13; // New button for reversing 1308 steps 
+
+bool isRunning = false; 
+bool directionForward = true; 
+
+bool lastGoButtonState = LOW; 
+bool lastStopButtonState = LOW; 
+bool lastReverseButtonState = LOW; 
+bool lastMoveButtonState = LOW; 
+bool lastReverseMoveButtonState = LOW; // Track reverse move button state 
+
+const int baseStepsPerRevolution = 200;   
+const int microsteppingFactor = 4;       
+const int stepsPerRevolution = baseStepsPerRevolution * microsteppingFactor; 
+const int stepsForSmallMove = stepsPerRevolution / 4; 
+const int reverseMoveSteps = 1252; // Steps to reverse when button is pressed 
+
+void setup() { 
+  Serial.begin(9600); 
+  pinMode(stepPin, OUTPUT); 
+  pinMode(dirPin, OUTPUT); 
+  pinMode(sleepPin, OUTPUT); 
+
+  pinMode(goButtonPin, INPUT); 
+  pinMode(stopButtonPin, INPUT); 
+  pinMode(reverseButtonPin, INPUT); 
+  pinMode(moveButtonPin, INPUT); 
+  pinMode(reverseMoveButtonPin, INPUT); // Initialize pin 13 as input 
+
+  digitalWrite(sleepPin, HIGH);   
+  digitalWrite(dirPin, HIGH);     
+  Serial.println("Setup complete"); 
+} 
+
+void loop() { 
+  bool currentGoButtonState = digitalRead(goButtonPin); 
+  bool currentStopButtonState = digitalRead(stopButtonPin); 
+  bool currentReverseButtonState = digitalRead(reverseButtonPin); 
+  bool currentMoveButtonState = digitalRead(moveButtonPin); 
+  bool currentReverseMoveButtonState = digitalRead(reverseMoveButtonPin); // Read button state 
+
+  // Detect rising edge for Go button 
+  if (currentGoButtonState == HIGH && lastGoButtonState == LOW) { 
+    isRunning = true; 
+    Serial.println("Go button pressed. Motor running."); 
+  } 
+
+  // Detect rising edge for Stop button 
+  if (currentStopButtonState == HIGH && lastStopButtonState == LOW) { 
+    isRunning = false; 
+    Serial.println("Stop button pressed. Motor stopped."); 
+  } 
+
+  // Detect rising edge for Reverse button 
+  if (currentReverseButtonState == HIGH && lastReverseButtonState == LOW) { 
+    directionForward = !directionForward; 
+    digitalWrite(dirPin, directionForward ? HIGH : LOW); 
+    Serial.println(directionForward ? "Direction: Forward" : "Direction: Reverse"); 
+  } 
+
+  // Detect rising edge for Move button 
+  if (currentMoveButtonState == HIGH && lastMoveButtonState == LOW) { 
+    Serial.println("Move button pressed. Performing smaller step movement."); 
+    performSmallMove(); 
+  } 
+
+ 
+  // Detect rising edge for Reverse Move button (Pin 13) 
+  if (currentReverseMoveButtonState == HIGH && lastReverseMoveButtonState == LOW) { 
+    Serial.println("Reverse Move button pressed. Moving back 1308 steps."); 
+    reverseMove(); 
+  } 
+
+  // Update last button states 
+  lastGoButtonState = currentGoButtonState; 
+  lastStopButtonState = currentStopButtonState; 
+  lastReverseButtonState = currentReverseButtonState; 
+  lastMoveButtonState = currentMoveButtonState; 
+  lastReverseMoveButtonState = currentReverseMoveButtonState; // Update state 
+
+  if (isRunning) { 
+    digitalWrite(stepPin, HIGH); 
+    delayMicroseconds(500); 
+    digitalWrite(stepPin, LOW); 
+    delayMicroseconds(500); 
+  } 
+} 
+void performSmallMove() { 
+  for (int i = 0; i < 313; i++) { 
+    digitalWrite(stepPin, HIGH); 
+    delayMicroseconds(500); 
+    digitalWrite(stepPin, LOW); 
+    delayMicroseconds(500); 
+  } 
+  Serial.println("Small movement complete."); 
+} 
+void reverseMove() { 
+  // Store the current direction 
+  bool originalDirection = directionForward; 
+ 
+  // Set motor to reverse direction 
+  digitalWrite(dirPin, LOW); 
+  for (int i = 0; i < reverseMoveSteps; i++) { 
+    digitalWrite(stepPin, HIGH); 
+    delayMicroseconds(500); 
+    digitalWrite(stepPin, LOW); 
+    delayMicroseconds(500); 
+  } 
+  Serial.println("Reverse movement complete."); 
+
+  // Restore original direction 
+  digitalWrite(dirPin, originalDirection ? HIGH : LOW); 
+  Serial.println(originalDirection ? "Restored direction: Forward" : "Restored direction: Reverse"); 
+} 
